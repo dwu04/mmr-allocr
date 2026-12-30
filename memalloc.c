@@ -29,7 +29,7 @@ pthread_mutex_t mut = PTHREAD_MUTEX_INITIALIZER;
 ahdr_t *get_free_block(size_t sz) {
     ahdr_t *curr = head;
 
-    while(curr) {
+    while (curr) {
         if (curr->hdr.is_free && curr->hdr.sz >= sz)
             return curr;
         curr = curr->hdr.next;
@@ -86,7 +86,7 @@ void my_free(void *block) {
     void *pb = sbrk(0);
     ahdr_t *block_hdr = (ahdr_t *)block - 1;
 
-    if ((char *)block +  block_hdr->hdr.sz == pb) {
+    if ((char *)block + block_hdr->hdr.sz == pb) {
         size_t tot_sz = sizeof(ahdr_t) + block_hdr->hdr.sz;
 
         if (sbrk(0 - (intptr_t)tot_sz) == (void *)-1) {
@@ -140,7 +140,7 @@ void *my_calloc(size_t n, size_t sz) {
 void *my_realloc(void *block, size_t sz) {
     void *ret;
 
-    if (!block || !sz) 
+    if (!block || !sz)
         return my_malloc(sz);
 
     ahdr_t *hdr = (ahdr_t *)block - 1;
@@ -158,7 +158,7 @@ void *my_realloc(void *block, size_t sz) {
     return block;
 }
 
-int main(void) { 
+int main(void) {
     // char *alloc = my_malloc(26);
     // for (int i = 0; i < 26; ++i) {
     //     alloc[i] = i + 'A';
