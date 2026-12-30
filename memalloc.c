@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 
 struct hdr {
@@ -28,11 +29,9 @@ pthread_mutex_t mut = PTHREAD_MUTEX_INITIALIZER;
 ahdr_t *get_free_block(size_t sz) {
     ahdr_t *curr = head;
 
-    while (curr) {
-        if (curr->hdr.is_free && curr->hdr.sz >= sz) {
+    while(curr) {
+        if (curr->hdr.is_free && curr->hdr.sz >= sz)
             return curr;
-        }
-
         curr = curr->hdr.next;
     }
 
@@ -48,7 +47,6 @@ void *my_malloc(size_t sz) {
     pthread_mutex_lock(&mut);
 
     ahdr_t *hdr = get_free_block(sz);
-
     if (hdr) {
         hdr->hdr.is_free = 0;
         pthread_mutex_unlock(&mut);
@@ -68,24 +66,20 @@ void *my_malloc(size_t sz) {
     hdr->hdr.is_free = 0;
     hdr->hdr.next = NULL;
 
-    if (!head) {
+    if (!head)
         head = hdr;
-    }
-
-    if (tail) {
+    if (tail)
         tail->hdr.next = hdr;
-    }
 
     tail = hdr;
-    pthread_mutex_unlock(&mut);
 
+    pthread_mutex_unlock(&mut);
     return (void *)(hdr + 1);
 }
 
 void my_free(void *block) {
-    if (!block) {
+    if (!block)
         return;
-    }
 
     pthread_mutex_lock(&mut);
 
@@ -96,7 +90,7 @@ void my_free(void *block) {
         size_t tot_sz = sizeof(ahdr_t) + block_hdr->hdr.sz;
 
         if (sbrk(0 - (intptr_t)tot_sz) == (void *)-1) {
-            perror("my_free:120 sbrk");
+            perror("sbrk");
             pthread_mutex_unlock(&mut);
             return;
         }
@@ -127,11 +121,56 @@ void my_free(void *block) {
     pthread_mutex_unlock(&mut);
 }
 
-int main(void) { 
-    char *alloc = my_malloc(26);
-    for (int i = 0; i < 26; ++i) {
-        alloc[i] = i + 'A';
-    }
-    return 0;
+void *my_calloc(size_t n, size_t sz) {
+    if (!n || !sz)
+        return NULL;
+
+    size_t alloc_sz = n * sz;
+    if (n != alloc_sz / sz)
+        return NULL;
+
+    void *block = my_malloc(alloc_sz);
+    if (!block)
+        return NULL;
+
+    block = memset(block, 0, alloc_sz);
+    return block;
 }
 
+void *my_realloc(void *block, size_t sz) {
+    void *ret;
+
+    if (!block || !sz) 
+        return my_malloc(sz);
+
+    ahdr_t *hdr = (ahdr_t *)block - 1;
+
+    if (hdr->hdr.sz < sz) {
+        ret = my_malloc(sz);
+        if (!ret)
+            return NULL;
+
+        memcpy(ret, block, hdr->hdr.sz);
+        my_free(block);
+        return ret;
+    }
+
+    return block;
+}
+
+int main(void) { 
+    // char *alloc = my_malloc(26);
+    // for (int i = 0; i < 26; ++i) {
+    //     alloc[i] = i + 'A';
+    // }
+
+    // my_free(alloc);
+
+    char *calloc = my_calloc(0, 26);
+    for (int i = 0; i < 26; ++i) {
+        printf("%d: %d\n", i, calloc[i]);
+    }
+    my_free(calloc);
+
+    return 0;
+}
